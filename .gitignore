@@ -1,0 +1,17 @@
+node_modules/
+.next/
+data/planner.db
+data/planner.db-shm
+data/planner.db-wal
+.env*.local
+
+# Claude Code (local settings — never publish)
+.claude/
+
+# Runtime artifacts
+.superpowers/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,1919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jira-At-Home | Project Critical Path Tracking</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+:root{
+  /* ── Default Theme ── */
+  --bg:#1E1E1E;--surface:#272727;--border:#3A3A3A;--border2:#4A4A4A;
+  --text:#C0C0C0;--text2:#A0A0A0;--muted:#707070;
+  --accent:#E0975A;--accent-bg:#2A2018;
+  --accent2:#C97E45;
+  --milestone:#E0975A;--red:#E53935;--green:#86C06C;
+  --shadow:0 2px 12px rgba(0,0,0,.5);
+  --shadow-lg:0 8px 40px rgba(0,0,0,.7);
+  --radius:8px;--radius-sm:4px;
+  --row-h:30px;--label-w:300px;
+  --topbar-bg:linear-gradient(135deg,#111111 0%,#1A1A1A 60%,#0D0D0D 100%);
+  --topbar-text:#E0975A;
+  --summary-l1-bg:#252A1A;--summary-l2-bg:#202518;--summary-l3-bg:#1C2015;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DejaVu Sans','Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);font-size:13px;line-height:1.5}
+
+/* ── layout ── */
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+.topbar{padding:0;background:var(--topbar-bg);flex-shrink:0;position:relative;overflow:hidden}
+.topbar::before{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");pointer-events:none}
+.topbar-inner{padding:14px 20px 0;position:relative;z-index:1}
+.page-title{font-size:22px;font-weight:700;letter-spacing:-.3px;color:var(--topbar-text);display:flex;align-items:center;gap:10px}
+.page-sub{color:rgba(255,255,255,.55);font-size:12px;margin-top:2px}
+.tabs{display:flex;gap:2px;margin-top:12px;border-bottom:2px solid rgba(255,255,255,.12)}
+.tab-btn{padding:8px 18px;cursor:pointer;font-size:13px;font-weight:500;border:none;background:none;color:var(--text2);border-bottom:3px solid transparent;margin-bottom:-2px;font-family:'Exo 2',sans-serif;transition:color .15s}
+.tab-btn:hover{color:rgba(255,255,255,.9)}
+.tab-btn.active{color:#E0975A;border-bottom-color:#E0975A}
+.tab-content{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.tab-panel{display:none;flex:1;overflow:hidden;flex-direction:column}
+.tab-panel.active{display:flex;flex-direction:column}
+
+/* ── filter bar ── */
+.filter-bar{display:flex;align-items:center;gap:10px;padding:6px 16px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0}
+.filter-bar-label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+.filter-select{background:var(--bg);border:1px solid var(--border2);border-radius:var(--radius-sm);color:var(--text);font-size:12px;padding:4px 8px;font-family:inherit;cursor:pointer;outline:none}
+.filter-select:focus{border-color:var(--accent)}
+.filter-bar-btn{padding:4px 10px;border-radius:var(--radius-sm);border:1px solid var(--border2);background:transparent;color:var(--text2);font-size:12px;cursor:pointer;font-family:inherit;transition:all .15s;white-space:nowrap}
+.filter-bar-btn:hover{border-color:var(--accent);color:var(--accent)}
+.filter-bar-btn.active{background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+/* ── sheet tabs ── */
+.sheet-tabs{display:flex;align-items:flex-end;gap:2px;padding:0 8px;border-top:1px solid var(--border);background:var(--bg);flex-shrink:0;overflow-x:auto}
+.sheet-tab{padding:5px 14px;font-size:12px;border-radius:4px 4px 0 0;border:1px solid transparent;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;color:var(--muted);user-select:none;font-family:inherit;background:none;transition:color .15s}
+.sheet-tab:hover{color:var(--text);background:var(--surface)}
+.sheet-tab.active{color:var(--accent);border-bottom-color:var(--accent);background:var(--surface);border-color:var(--border);border-bottom-color:var(--accent)}
+.sheet-tab-add{font-size:16px;padding:2px 10px}
+.sheet-tab-add:hover{color:var(--accent);background:none}
+
+/* ── shared chips ── */
+.badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:500;white-space:nowrap}
+.issue-key{font-family:'Share Tech Mono','Courier New',monospace;font-size:11px;color:#E0975A;background:#2A2018;padding:1px 5px;border-radius:3px}
+.owner-chip{background:#2A2018;color:#E0975A;border:1px solid #E0975A40;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:500}
+.owner-chip.qb{background:#3D2800;color:#FFA000;border-color:#FFA00050}
+.no-owner{color:var(--muted);font-size:11px;font-style:italic}
+.dep-chip{background:#2A2208;color:#E0975A;border:1px solid #E0975A40;padding:1px 5px;border-radius:3px;font-size:11px;font-family:'Share Tech Mono','Courier New',monospace;cursor:help}
+.date-chip{font-family:'Share Tech Mono','Courier New',monospace;font-size:11px;color:var(--muted);white-space:nowrap}
+.edit-btn{background:none;border:1px solid var(--border);border-radius:var(--radius-sm);padding:1px 7px;font-size:11px;cursor:pointer;color:var(--text2);font-family:'DM Sans',sans-serif;transition:all .15s;flex-shrink:0}
+.edit-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+
+/* ── task list ── */
+.list-scroll{flex:1;overflow-y:auto;padding:16px 20px}
+.section-root{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:20px;box-shadow:var(--shadow);overflow:hidden}
+.section-root-hdr{background:var(--topbar-bg);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:relative;overflow:hidden}
+.s-title{font-size:15px;font-weight:600;flex:1}
+.s-meta{font-size:11px;color:rgba(255,255,255,.6);font-family:'DM Mono',monospace}
+.section-body{padding:10px 14px}
+.summary-block{margin:5px 0;border-radius:var(--radius-sm);overflow:hidden}
+.sl1{background:var(--summary-l1-bg,#f0f4ff);border:1px solid rgba(255,90,31,.2)}
+.sl2{background:var(--summary-l2-bg,#f8f9ff);border:1px solid rgba(255,90,31,.12);margin-left:14px}
+.sl3{background:var(--summary-l3-bg,#fcfcff);border:1px solid rgba(255,90,31,.07);margin-left:28px}
+.summary-hdr{display:flex;align-items:center;gap:8px;padding:7px 12px;cursor:pointer;user-select:none;transition:background .15s}
+.summary-hdr:hover{background:rgba(61,90,254,.04)}
+.toggle-icon{font-size:10px;color:var(--muted);transition:transform .2s;width:10px;flex-shrink:0}
+.toggle-icon.closed{transform:rotate(-90deg)}
+.summary-name{font-weight:600;font-size:13px;flex:1}
+.summary-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.summary-children{padding:3px 6px 6px}
+.task-row{display:flex;flex-direction:column;padding:6px 10px;margin:3px 0 3px 44px;border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--border);transition:border-color .15s,box-shadow .15s}
+.task-row:hover{border-color:var(--accent);box-shadow:var(--shadow)}
+.task-main{display:flex;align-items:center;gap:7px;margin-bottom:3px}
+.task-name{font-weight:500;flex:1}
+.task-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.milestone-row{display:flex;align-items:center;gap:8px;padding:7px 12px;margin:5px 0;background:#2A2018;border:1px solid #E0975A40;border-left:4px solid var(--milestone);border-radius:var(--radius-sm)}
+.ms-diamond{color:var(--milestone);font-size:14px}
+.ms-name{font-weight:600;flex:1;color:#E0975A}
+.ms-date{font-family:'DM Mono',monospace;font-size:11px;color:var(--milestone)}
+
+/* ── GANTT ── */
+.gantt-toolbar{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+.toolbar-label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px}
+.filter-btn{padding:3px 11px;border-radius:999px;font-size:11px;font-weight:500;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s;color:var(--text2)}
+.filter-btn:hover{border-color:var(--accent);color:var(--accent)}
+.filter-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.zoom-wrap{display:flex;align-items:center;gap:6px;margin-left:auto}
+.zoom-lbl{font-size:11px;color:var(--text2)}
+.zoom-slider{width:120px;accent-color:var(--accent);cursor:pointer}
+.zoom-val{font-size:11px;font-family:'DM Mono',monospace;color:var(--accent);min-width:32px}
+.gantt-outer{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.gantt-head-row{display:flex;flex-shrink:0;border-bottom:2px solid var(--border2);background:#1A1A1A}
+.gantt-head-label{width:var(--label-w);min-width:var(--label-w);padding:0 12px;font-size:11px;font-weight:600;color:var(--text2);border-right:1px solid var(--border);display:flex;align-items:flex-end;padding-bottom:4px;text-transform:uppercase;letter-spacing:.4px;flex-shrink:0}
+.gantt-head-timeline{flex:1;overflow:hidden}
+.gantt-head-canvas{position:relative;height:52px}
+.gantt-body-wrap{flex:1;display:flex;overflow:hidden}
+.gantt-rows-label-col{width:var(--label-w);min-width:var(--label-w);overflow-y:auto;overflow-x:hidden;border-right:1px solid var(--border);flex-shrink:0}
+.gantt-rows-label-col::-webkit-scrollbar{display:none}
+.gantt-rows-timeline-wrap{flex:1;overflow:auto}
+.gantt-label-cell{height:var(--row-h);display:flex;align-items:center;padding:0 8px;font-size:12px;overflow:hidden;white-space:nowrap;border-bottom:1px solid #2A2A2A;transition:background .1s;cursor:pointer}
+.gantt-label-cell:hover{background:#2A2418}
+.gantt-label-cell.r-summary{background:#2A2018;font-weight:600}
+.gantt-label-cell.r-milestone{background:#2A2418;color:#E0975A;font-weight:600}
+.gantt-lbl-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.gantt-lbl-dep{background:#2A2208;color:#E0975A;border:1px solid #E0975A40;padding:1px 4px;border-radius:3px;font-size:10px;font-family:'Share Tech Mono','Courier New',monospace;flex-shrink:0;cursor:help;margin-left:4px}
+.gantt-timeline-canvas{position:relative;min-height:100%}
+.gantt-trow{height:var(--row-h);position:relative;border-bottom:1px solid #2A2A2A;cursor:pointer}
+.gantt-trow:hover{background:rgba(224,151,90,.06)}
+.gantt-bar{position:absolute;top:7px;height:16px;border-radius:3px;opacity:.85;transition:opacity .15s,top .1s,height .1s;cursor:pointer}
+.gantt-bar:hover{opacity:1;top:5px;height:20px}
+.gantt-sum-bar{position:absolute;top:9px;height:12px;border-radius:2px;opacity:.75}
+.gantt-ms-marker{position:absolute;top:3px;font-size:20px;color:var(--milestone);transform:translateX(-50%);cursor:pointer;filter:drop-shadow(0 1px 3px rgba(255,109,0,.4));line-height:1}
+.today-line{position:absolute;top:0;bottom:0;width:2px;background:var(--red);z-index:6;pointer-events:none}
+.today-head-line{position:absolute;top:0;bottom:0;width:2px;background:var(--red);z-index:6}
+.today-head-lbl{position:absolute;top:4px;font-size:10px;font-weight:700;color:var(--red);left:4px;white-space:nowrap}
+.tick-month{position:absolute;top:0;height:100%;border-left:1px solid #c5ceff;pointer-events:none}
+.tick-month-lbl{position:absolute;top:3px;left:4px;font-size:11px;font-weight:700;color:#E0975A;font-family:'Share Tech Mono','Courier New',monospace;white-space:nowrap}
+.tick-week{position:absolute;top:28px;height:24px;border-left:1px dashed #3A3A3A;pointer-events:none}
+.tick-week-lbl{position:absolute;top:4px;left:3px;font-size:10px;color:var(--muted);font-family:'Share Tech Mono','Courier New',monospace;white-space:nowrap}
+
+/* ── SPRINT ── */
+.sprint-panel{flex:1;overflow:hidden;display:flex;gap:0}
+.sprint-left{width:380px;min-width:300px;border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;background:var(--surface)}
+.sprint-right{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.sprint-section-hdr{padding:8px 14px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:#E0975A;background:#1A1A1A;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;align-items:center;gap:6px}
+.sprint-section-hdr .hdr-btn{margin-left:auto;padding:2px 9px;border-radius:var(--radius-sm);border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:11px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap}
+.sprint-section-hdr .hdr-btn:hover{background:var(--accent);color:#fff}
+.sprint-section-hdr .hdr-btn.danger{border-color:var(--red);color:var(--red)}
+.sprint-section-hdr .hdr-btn.danger:hover{background:var(--red);color:#fff}
+
+/* component filter chips */
+.component-filter-wrap{padding:8px 12px 6px;border-bottom:1px solid var(--border);flex-shrink:0}
+.component-filter-label{font-size:10px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:5px;display:block}
+.component-chips{display:flex;flex-wrap:wrap;gap:4px}
+.comp-chip{padding:3px 9px;border-radius:999px;border:1px solid var(--border);font-size:11px;font-weight:500;cursor:pointer;transition:all .15s;user-select:none;background:var(--surface);color:var(--text2);white-space:nowrap}
+.comp-chip:hover:not(.active){border-color:var(--border2);background:#2A2418}
+.comp-chip.active{border-color:#E0975A;background:#2A2018;color:#E0975A}
+
+/* sprint config */
+.sprint-config{padding:8px 12px;border-bottom:1px solid var(--border);flex-shrink:0;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.cfg-group{display:flex;flex-direction:column;gap:2px}
+.cfg-label{font-size:10px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px}
+.cfg-input{padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;font-family:'DM Mono',monospace;color:var(--text);background:var(--surface)}
+.cfg-input:focus{outline:none;border-color:var(--accent)}
+.gen-btn{padding:6px 14px;border-radius:var(--radius-sm);border:none;background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;transition:background .15s;align-self:flex-end}
+.gen-btn:hover{background:#2a3fd6}
+
+/* task pool */
+.pool-search{padding:6px 12px;border-bottom:1px solid var(--border);flex-shrink:0}
+.pool-search input{width:100%;padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;font-family:'DM Sans',sans-serif}
+.pool-search input:focus{outline:none;border-color:var(--accent)}
+.unassigned-pool{flex:1;overflow-y:auto;padding:6px 10px}
+.pool-task{display:flex;align-items:flex-start;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:4px;background:var(--surface);cursor:pointer;transition:all .15s;user-select:none}
+.pool-task:hover{border-color:var(--accent);background:var(--accent-bg)}
+.pool-task.in-sprint{background:#2A2018;border-color:#E0975A}
+.pool-task-name{font-size:12px;font-weight:500;flex:1;line-height:1.3}
+.pool-task-meta{font-size:10px;color:var(--muted);margin-top:2px;display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+
+/* people manager */
+.people-manager{padding:10px 12px 8px;border-bottom:1px solid var(--border);flex-shrink:0}
+.people-manager-label{font-size:10px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px;margin-bottom:6px;display:block}
+.people-chips-wrap{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.person-chip{padding:3px 9px;border-radius:999px;border:2px solid var(--border);font-size:11px;font-weight:500;cursor:pointer;transition:all .15s;user-select:none;background:var(--surface);display:flex;align-items:center;gap:3px;color:var(--text2)}
+.person-chip.selected{border-color:#388e3c;background:#e8f5e9;color:#2e7d32}
+.person-chip:hover:not(.selected){border-color:var(--border2);background:#f8f9ff}
+.add-person-row{display:flex;gap:5px}
+.add-person-input{flex:1;padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;font-family:'DM Sans',sans-serif;color:var(--text)}
+.add-person-input:focus{outline:none;border-color:var(--accent)}
+.add-person-btn{padding:4px 9px;border-radius:var(--radius-sm);border:none;background:var(--accent);color:#fff;font-size:11px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap}
+.add-person-btn:hover{background:#2a3fd6}
+
+/* sprints board */
+.sprints-scroll{flex:1;overflow-y:auto;padding:12px 16px}
+.sprint-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:16px;box-shadow:var(--shadow);overflow:hidden}
+.sprint-card-hdr{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--topbar-bg);color:#fff}
+.sprint-card-title{font-weight:700;font-size:14px;flex:1;cursor:pointer;font-family:'Exo 2',sans-serif;letter-spacing:.2px}
+.sprint-card-title:hover{text-decoration:underline;text-underline-offset:2px}
+.sprint-card-dates{font-size:11px;opacity:.8;font-family:'DM Mono',monospace}
+/* sprint task table */
+.sprint-tasks{padding:0}
+.sprint-task-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.sprint-task-table th{padding:5px 10px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#E0975A;background:#1A1A1A;border-bottom:1px solid var(--border);text-align:left}
+.sprint-task-table td{padding:6px 10px;border-bottom:1px solid #2A2A2A;vertical-align:middle;font-size:12px;overflow:hidden}
+.sprint-task-table tr:last-child td{border-bottom:none}
+.sprint-task-table tr:hover td{background:#2A2018}
+.stt-name{font-weight:500;cursor:pointer;color:var(--text);display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+.stt-name:hover{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.stt-people{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.stt-person-chip{padding:1px 7px;border-radius:999px;background:#2A2018;color:#E0975A;border:1px solid #E0975A40;font-size:10px;font-weight:500;display:flex;align-items:center;gap:3px;cursor:default}
+.stt-person-chip .rm-sp{background:none;border:none;cursor:pointer;color:#c62828;font-size:11px;padding:0;line-height:1;font-weight:700;opacity:.6}
+.stt-person-chip .rm-sp:hover{opacity:1}
+.stt-person-chip.qb{background:#3D2800;color:#FFA000;border-color:#FFA00050;cursor:pointer}
+.stt-person-chip.clickable{cursor:pointer}
+.stt-person-chip.clickable:hover{border-color:#FFA000;background:#2A1A00}
+.team-modal-overlay{position:fixed;inset:0;background:rgba(10,15,40,.45);z-index:1000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.team-modal-overlay.hidden{display:none}
+.team-modal{background:var(--surface);border-radius:12px;box-shadow:var(--shadow-lg);width:min(400px,95vw);max-height:80vh;display:flex;flex-direction:column;overflow:hidden;animation:modalIn .18s ease}
+.team-modal-hdr{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border);flex-shrink:0}
+.team-modal-title{font-size:15px;font-weight:600;flex:1}
+.team-modal-body{overflow-y:auto;padding:12px 18px;flex:1}
+.team-roster-list{display:flex;flex-direction:column;gap:4px}
+.team-roster-row{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg)}
+.team-roster-name{font-size:13px;color:var(--text)}
+.team-roster-rm{background:none;border:none;cursor:pointer;color:var(--red);font-size:15px;font-weight:700;opacity:.5;padding:0 2px;transition:opacity .15s;line-height:1}
+.team-roster-rm:hover{opacity:1}
+.team-modal-footer{padding:10px 18px;border-top:1px solid var(--border);flex-shrink:0;display:flex;gap:6px}
+.team-add-input{flex:1;background:var(--bg);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:5px 9px;font-size:12px;color:var(--text);outline:none;font-family:inherit}
+.team-add-input:focus{border-color:var(--accent)}
+.team-add-btn{padding:5px 12px;border-radius:var(--radius-sm);border:none;background:var(--accent);color:#111;font-size:12px;font-weight:600;cursor:pointer;transition:opacity .15s}
+.team-add-btn:hover{opacity:.85}
+.stt-add-person{padding:1px 7px;border-radius:999px;border:1px dashed var(--border2);background:transparent;color:var(--muted);font-size:10px;cursor:pointer;white-space:nowrap;transition:all .15s}
+.stt-add-person:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+.stt-remove{width:18px;height:18px;border-radius:50%;border:1px solid #ffcdd2;background:#fff;color:var(--red);font-size:13px;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;font-weight:700}
+.stt-remove:hover{background:#ffebee}
+.sprint-empty{text-align:center;color:var(--muted);font-size:12px;padding:14px 0;font-style:italic}
+.sprint-no-sprints{text-align:center;color:var(--muted);font-size:13px;padding:40px 20px;font-style:italic}
+
+/* inline people picker popover */
+.people-popover{position:absolute;z-index:200;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-lg);padding:8px;min-width:180px;max-width:240px}
+.people-popover-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--text2);margin-bottom:6px}
+.people-popover-chips{display:flex;flex-wrap:wrap;gap:4px}
+.pop-person-chip{padding:3px 9px;border-radius:999px;border:1px solid var(--border);font-size:11px;font-weight:500;cursor:pointer;background:var(--surface);color:var(--text2);transition:all .15s}
+.pop-person-chip:hover{border-color:var(--accent);background:var(--accent-bg);color:var(--accent)}
+
+/* ══ MODAL ══ */
+.modal-overlay{position:fixed;inset:0;background:rgba(10,15,40,.45);z-index:1000;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.modal-overlay.hidden{display:none}
+.modal{background:var(--surface);border-radius:12px;box-shadow:var(--shadow-lg);width:min(600px,95vw);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;animation:modalIn .18s ease}
+@keyframes modalIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.modal-hdr{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--border);flex-shrink:0}
+.modal-title{font-size:16px;font-weight:600;flex:1}
+.modal-close{width:28px;height:28px;border-radius:50%;border:none;background:var(--bg);color:var(--text2);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.modal-close:hover{background:#ffebee;color:var(--red)}
+.modal-body{overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.modal-footer{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-shrink:0}
+.field-group{display:flex;flex-direction:column;gap:4px}
+.field-label{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px}
+.field-input{padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:'DM Sans',sans-serif;color:var(--text);transition:border-color .15s;background:var(--surface)}
+.field-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(61,90,254,.1)}
+.field-row{display:flex;gap:12px}
+.field-row .field-group{flex:1}
+select.field-input{cursor:pointer}
+.field-textarea{resize:vertical;min-height:60px;line-height:1.5}
+.owners-editor{display:flex;flex-direction:column;gap:6px}
+.owners-list{display:flex;flex-wrap:wrap;gap:5px}
+.owner-edit-chip{display:flex;align-items:center;gap:4px;background:#2A2018;color:#E0975A;border:1px solid #E0975A40;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:500}
+.owner-edit-chip .rm{background:none;border:none;cursor:pointer;color:#c62828;font-size:13px;padding:0;line-height:1;font-weight:700}
+.owner-edit-chip .rm:hover{color:var(--red)}
+.owners-add-row{display:flex;gap:6px}
+.owners-add-row select{flex:1;padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;font-family:'DM Sans',sans-serif}
+.owners-add-row select:focus{outline:none;border-color:var(--accent)}
+.owners-add-row button{padding:5px 12px;border-radius:var(--radius-sm);border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap}
+.owners-add-row button:hover{background:var(--accent);color:#fff}
+.btn{padding:7px 16px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;border:none;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#2a3fd6}
+.btn-secondary{background:var(--bg);color:var(--text2);border:1px solid var(--border)}
+.btn-secondary:hover{border-color:var(--border2);color:var(--text)}
+.btn-danger{background:#ffebee;color:var(--red);border:1px solid #ffcdd2}
+.btn-danger:hover{background:var(--red);color:#fff}
+.changed-indicator{width:8px;height:8px;border-radius:50%;background:#ff9800;display:inline-block;margin-left:6px;title:'Unsaved changes'}
+
+/* ── inline add/delete ── */
+.add-task-row{display:flex;align-items:center;gap:6px;margin:4px 0 4px 44px}
+.add-task-row.level-0{margin-left:0;margin-top:8px}
+.add-task-row.level-1{margin-left:0}
+.add-task-row.level-2{margin-left:14px}
+.add-task-row.level-3{margin-left:28px}
+.add-task-btn{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:var(--radius-sm);border:1px dashed var(--border2);background:transparent;color:var(--muted);font-size:11px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s;white-space:nowrap}
+.add-task-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+
+.inline-add-form{margin:4px 0 6px 44px;background:var(--surface);border:2px solid var(--accent);border-radius:var(--radius);padding:10px 12px;display:flex;flex-direction:column;gap:8px;animation:slideIn .15s ease}
+.inline-add-form.level-1{margin-left:0}
+.inline-add-form.level-2{margin-left:14px}
+.inline-add-form.level-3{margin-left:28px}
+@keyframes slideIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.inline-form-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.inline-input{padding:5px 9px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;font-family:'DM Sans',sans-serif;color:var(--text);background:var(--surface);transition:border-color .15s}
+.inline-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(61,90,254,.1)}
+.inline-input.name{flex:1;min-width:180px}
+.inline-input.date{width:130px;font-family:'DM Mono',monospace;font-size:11px}
+.inline-select{padding:5px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;font-family:'DM Sans',sans-serif;color:var(--text);background:var(--surface);cursor:pointer}
+.inline-select:focus{outline:none;border-color:var(--accent)}
+.inline-form-actions{display:flex;gap:6px;align-items:center}
+.inline-save-btn{padding:5px 14px;border-radius:var(--radius-sm);border:none;background:var(--accent);color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif}
+.inline-save-btn:hover{background:#2a3fd6}
+.inline-cancel-btn{padding:5px 10px;border-radius:var(--radius-sm);border:1px solid var(--border);background:transparent;color:var(--text2);font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif}
+.inline-cancel-btn:hover{border-color:var(--red);color:var(--red)}
+
+/* delete button — appears on hover */
+.task-row{position:relative}
+.task-row .delete-inline-btn{position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;border:1px solid #ffcdd2;background:#fff;color:var(--red);font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .15s;font-weight:700;line-height:1;flex-shrink:0}
+.task-row:hover .delete-inline-btn{opacity:1}
+.task-row .delete-inline-btn:hover{background:#ffebee;border-color:var(--red)}
+
+.summary-hdr{position:relative}
+.summary-hdr .delete-inline-btn{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;border:1px solid #ffcdd2;background:#fff;color:var(--red);font-size:14px;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:opacity .15s;font-weight:700;line-height:1}
+.summary-block:hover>.summary-hdr .delete-inline-btn{opacity:1}
+.summary-hdr .delete-inline-btn:hover{background:#ffebee}
+
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(224,151,90,.3);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:rgba(224,151,90,.6)}
+
+/* ── copper-amber accent overrides ── */
+.gen-btn{background:#E0975A;color:#111}
+.gen-btn:hover{background:#C97E45}
+.filter-btn.active{background:#E0975A;color:#111;border-color:#E0975A}
+.filter-btn:hover{border-color:#E0975A;color:#E0975A}
+.add-task-btn:hover{border-color:#E0975A;color:#E0975A;background:#2A2018}
+.inline-save-btn{background:#E0975A;color:#111}
+.inline-save-btn:hover{background:#C97E45}
+.inline-add-form{border-color:#E0975A}
+.task-row:hover{border-color:#E0975A}
+.gantt-label-cell:hover{background:rgba(224,151,90,.06)}
+.gantt-trow:hover{background:rgba(224,151,90,.04)}
+.pool-task:hover{border-color:#E0975A;background:#2A2018}
+.comp-chip.active{border-color:#E0975A;background:#2A2018;color:#E0975A}
+.btn-primary{background:#E0975A;color:#111}
+.btn-primary:hover{background:#C97E45}
+.add-person-btn{background:#E0975A;color:#111}
+.add-person-btn:hover{background:#C97E45}
+.milestone-row{border-left-color:#E0975A}
+.ms-diamond{color:#E0975A}
+.ms-name{color:#E0975A}
+.sprint-section-hdr{background:#111;border-bottom:1px solid var(--border)}
+.gantt-head-row{background:#111}
+.gantt-label-cell.r-summary{background:#221C16}
+.sprint-task-table th{background:#111}
+.modal{background:var(--surface)}
+.field-input{background:var(--surface);color:var(--text);border-color:var(--border)}
+.inline-input{background:var(--surface);color:var(--text);border-color:var(--border)}
+.inline-select{background:var(--surface);color:var(--text);border-color:var(--border)}
+
+/* ── copper-amber Gantt tick ── */
+.tick-month-lbl{color:#E0975A}
+
+/* ── copper-amber font treatments ── */
+.s-title,.summary-name,.sprint-card-title,.page-title{font-family:'DejaVu Sans','Segoe UI',Arial,sans-serif;font-weight:700;color:#E0975A}
+.issue-key,.date-chip,.zoom-val{font-family:'Share Tech Mono','Courier New',monospace!important}
+.gantt-tick-lbl,.gantt-month-lbl,.gantt-tick-week-lbl{font-family:'Share Tech Mono','Courier New',monospace}
+.page-title{color:#E0975A}
+.page-sub{color:rgba(224,151,90,.6)}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <div class="page-title">
+      <span>Jira-At-Home <span style="color:#E0975A;font-weight:300">|</span> Project Critical Path Tracking</span>
+    </div>
+    <div class="page-sub"><span id="edit-count" style="color:#E0975A;font-weight:600"></span><span id="save-status" style="margin-left:12px;font-size:11px;opacity:.7;color:#E0975A"></span></div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('list',this)">📋 Task List</button>
+      <button class="tab-btn" onclick="switchTab('gantt',this)">📅 Schedule</button>
+      <button class="tab-btn" onclick="switchTab('sprint',this)">⚡ Sprint Builder</button>
+    </div>
+  </div>
+</div>
+
+<div class="filter-bar" id="filter-bar">
+  <span class="filter-bar-label">Filter:</span>
+  <input type="text" id="filter-search" placeholder="Search tasks…" style="padding:4px 8px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:12px;font-family:'DM Sans',sans-serif;min-width:160px;color:var(--text);background:var(--surface)" oninput="filterSearchHandler(this.value)">
+  <button id="filter-search-clear" style="display:none;background:none;border:none;cursor:pointer;font-size:13px;color:var(--text2);padding:0 4px" onclick="clearFilterSearch()">×</button>
+  <select class="filter-select" id="filter-person" onchange="filterPerson=this.value||null;renderList()">
+    <option value="">All people</option>
+  </select>
+  <button class="filter-bar-btn" id="filter-milestones-btn" onclick="filterMilestones=!filterMilestones;this.classList.toggle('active');renderList()">◆ Milestones only</button>
+</div>
+
+<div class="tab-content">
+
+<!-- LIST TAB -->
+<div class="tab-panel active" id="tab-list">
+  <div class="list-scroll" id="list-content">Loading…</div>
+  <div id="sheet-tabs" class="sheet-tabs"></div>
+</div>
+
+<!-- GANTT TAB -->
+<div class="tab-panel" id="tab-gantt">
+  <div class="gantt-toolbar">
+    <span class="toolbar-label">Show:</span>
+    <button class="filter-btn active" onclick="ganttFilter('all',this)">All</button>
+    <button class="filter-btn" onclick="ganttFilter('summary',this)">Summary</button>
+    <button class="filter-btn" onclick="ganttFilter('leaf',this)">Tasks Only</button>
+    <button class="filter-btn" onclick="ganttFilter('milestone',this)">Milestones</button>
+    <div class="zoom-wrap">
+      <span class="zoom-lbl">Zoom:</span>
+      <input type="range" class="zoom-slider" id="zoomSlider" min="80" max="600" value="160" oninput="onZoom(this.value)">
+      <span class="zoom-val" id="zoomVal">160%</span>
+    </div>
+  </div>
+  <div class="gantt-outer">
+    <div class="gantt-head-row">
+      <div class="gantt-head-label">Task</div>
+      <div class="gantt-head-timeline" id="gantt-head-timeline">
+        <div class="gantt-head-canvas" id="gantt-head-canvas"></div>
+      </div>
+    </div>
+    <div class="gantt-body-wrap">
+      <div class="gantt-rows-label-col" id="gantt-label-col"></div>
+      <div class="gantt-rows-timeline-wrap" id="gantt-timeline-wrap">
+        <div class="gantt-timeline-canvas" id="gantt-timeline-canvas"></div>
+      </div>
+    </div>
+  </div>
+  <div id="gantt-sheet-tabs" class="sheet-tabs"></div>
+</div>
+
+<!-- SPRINT TAB -->
+<div class="tab-panel" id="tab-sprint">
+  <div class="sprint-panel">
+    <div class="sprint-left">
+
+      <!-- Component filter -->
+      <div class="sprint-section-hdr">🗂 Filter by Component</div>
+      <div class="component-filter-wrap">
+        <div class="component-chips" id="component-chips"></div>
+      </div>
+
+      <!-- Sprint settings -->
+      <div class="sprint-section-hdr">⚙️ Sprint Settings</div>
+      <div class="sprint-config">
+        <div class="cfg-group"><span class="cfg-label">Start</span><input class="cfg-input" type="date" id="sprint-start" value="2026-02-23"></div>
+        <div class="cfg-group"><span class="cfg-label">Days</span><input class="cfg-input" type="number" id="sprint-duration" value="14" min="1" max="90" style="width:60px"></div>
+        <div class="cfg-group"><span class="cfg-label">Sprint #</span><input class="cfg-input" type="number" id="sprint-num" value="1" min="1" max="99" style="width:55px"></div>
+        <button class="gen-btn" onclick="generateSprint()">⚡ Create Sprint</button>
+      </div>
+
+      <!-- Task pool -->
+      <div class="sprint-section-hdr">
+        📦 Task Pool
+        <span id="pool-count" style="font-size:10px;font-weight:400;text-transform:none;letter-spacing:0;margin-left:2px"></span>
+      </div>
+      <div class="pool-search"><input type="text" placeholder="Search tasks…" oninput="renderTaskPool(this.value)" id="pool-search"></div>
+      <div class="unassigned-pool" id="task-pool"></div>
+    </div>
+
+    <div class="sprint-right">
+      <!-- People manager (sprint-level, not task-level) -->
+      <div class="people-manager">
+        <span class="people-manager-label">👥 Sprint Team — select who's working this sprint (assign per task inside each sprint card)</span>
+        <div class="people-chips-wrap" id="people-grid"></div>
+        <div class="add-person-row">
+          <input class="add-person-input" id="new-person-input" type="text" placeholder="Add person not on project (e.g. Alex Smith)" onkeydown="if(event.key==='Enter')addCustomPerson()">
+          <button class="add-person-btn" onclick="addCustomPerson()">+ Add</button>
+        </div>
+      </div>
+
+      <div class="sprint-section-hdr">
+        🏃 Sprints
+        <button class="hdr-btn" onclick="openTeamModal()">⚙ Manage Team</button>
+        <button class="hdr-btn" onclick="exportSprints()">Export CSV</button>
+        <button class="hdr-btn danger" onclick="clearAllSprints()">Clear All</button>
+      </div>
+      <div class="sprints-scroll" id="sprints-board" onclick="handleBoardClick(event)">
+        <div class="sprint-no-sprints">No sprints yet — select tasks from the pool and click ⚡ Create Sprint</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div><!-- tab-content -->
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay hidden" id="modal-overlay" onclick="maybeCloseModal(event)">
+  <div class="modal" id="modal">
+    <div class="modal-hdr">
+      <span class="modal-title" id="modal-title">Edit Task</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-danger" id="modal-delete-btn" onclick="deleteTask()">🗑 Delete Task</button>
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveModal()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- TEAM MANAGEMENT MODAL -->
+<div class="team-modal-overlay hidden" id="team-modal-overlay" onclick="maybeCloseTeamModal(event)">
+  <div class="team-modal">
+    <div class="team-modal-hdr">
+      <span class="team-modal-title">⚙ Manage Team</span>
+      <button class="modal-close" onclick="closeTeamModal()">✕</button>
+    </div>
+    <div class="team-modal-body" id="team-modal-body">
+      <div class="team-roster-list" id="team-roster-list"></div>
+    </div>
+    <div class="team-modal-footer">
+      <input class="team-add-input" id="team-add-input" type="text" placeholder="Full name (e.g. Alex Smith)" onkeydown="if(event.key==='Enter')addTeamMember()">
+      <button class="team-add-btn" onclick="addTeamMember()">+ Add</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+// DATA
+// ══════════════════════════════════════
+const RAW = {"tasks":{"1":{"uid":"1","name":"Sample Project","level":0,"summary":true,"milestone":false,"percent":0,"issueKey":"","status":"","predecessors":[],"start":"2026-03-02","end":"2026-06-05","owners":[],"children":["2","5","8"]},"2":{"uid":"2","name":"Design Phase","level":1,"summary":true,"milestone":false,"percent":0,"issueKey":"","status":"","predecessors":[],"start":"2026-03-02","end":"2026-03-27","owners":[],"children":["3","4"]},"3":{"uid":"3","name":"Wireframes and User Flows","level":2,"summary":false,"milestone":false,"percent":60,"issueKey":"DEMO-101","status":"In Progress","predecessors":[],"start":"2026-03-02","end":"2026-03-13","owners":["Alice Adams"],"children":[]},"4":{"uid":"4","name":"Visual Design Mockups","level":2,"summary":false,"milestone":false,"percent":0,"issueKey":"DEMO-102","status":"To Do","predecessors":["3"],"start":"2026-03-16","end":"2026-03-27","owners":["Bob Brown"],"children":[]},"5":{"uid":"5","name":"Build Phase","level":1,"summary":true,"milestone":false,"percent":0,"issueKey":"","status":"","predecessors":[],"start":"2026-03-30","end":"2026-05-22","owners":[],"children":["6","7"]},"6":{"uid":"6","name":"Frontend Implementation","level":2,"summary":false,"milestone":false,"percent":20,"issueKey":"DEMO-103","status":"Selected for Development","predecessors":["4"],"start":"2026-03-30","end":"2026-04-24","owners":["Carol Davis"],"children":[]},"7":{"uid":"7","name":"Backend and API","level":2,"summary":false,"milestone":false,"percent":0,"issueKey":"DEMO-104","status":"Backlog","predecessors":["4"],"start":"2026-04-06","end":"2026-05-01","owners":["Dan Evans"],"children":[]},"8":{"uid":"8","name":"Public Launch","level":1,"summary":false,"milestone":true,"percent":0,"issueKey":"DEMO-105","status":"To Do","predecessors":["6","7"],"start":"2026-06-05","end":"2026-06-05","owners":["Erin Foster"],"children":[]}},"taskOrder":["1","2","3","4","5","6","7","8"],"topLevel":["1"]};
+// Deep clone so we can mutate freely
+const TASKS = JSON.parse(JSON.stringify(RAW.tasks));
+const TASK_ORDER = RAW.taskOrder.slice();
+const TOP_LEVEL = RAW.topLevel.slice();
+const STATUS_COLORS = {"In Progress": "#1a73e8", "To Do": "#5f6368", "Backlog": "#9e9e9e", "Selected for Development": "#f57c00", "Ready for Review": "#0097a7", "Closed": "#388e3c", "Cancelled": "#d32f2f", "Blocked": "#b71c1c", "On Hold": "#7b1fa2", "": "#757575"};
+const ALL_STATUSES = Object.keys(STATUS_COLORS).filter(s=>s!=='');
+
+const MIN_DATE = new Date('2026-02-23');
+const MAX_DATE = new Date('2026-06-13');
+const TOTAL_MS = MAX_DATE - MIN_DATE;
+const TOTAL_DAYS = TOTAL_MS / 86400000;
+const TODAY = new Date('2026-05-05');
+
+let zoomPct = 160;
+let ganttFilterMode = 'all';
+let sprints = [];
+let selectedPeople = new Set();
+let selectedPoolTasks = new Set();
+let editedTasks = new Set();
+let modalUid = null;
+let modalTempOwners = [];
+
+// All known people (starts with project members, grows with custom adds)
+let ALL_PEOPLE = ['Alice Adams', 'Bob Brown', 'Carol Davis', 'Dan Evans', 'Erin Foster'];
+
+// ══════════════════════════════════════
+// UTILS
+// ══════════════════════════════════════
+function daysBetween(a,b){ return (new Date(b)-new Date(a))/86400000; }
+function dateToPx(ds,tot){ if(!ds)return 0; return ((new Date(ds)-MIN_DATE)/TOTAL_MS)*tot; }
+function daysToW(s,e,tot){ return Math.max(daysBetween(s,e),0.3)/TOTAL_DAYS*tot; }
+function fmt(ds){
+  if(!ds)return '';
+  return new Date(ds).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+}
+function statusBadge(status){
+  const c=STATUS_COLORS[status]||'#757575';
+  return `<span class="badge" style="background:${c}18;color:${c};border:1px solid ${c}33">${status||'—'}</span>`;
+}
+function getTaskQb(uid){
+  for(const s of sprints){
+    const entry=s.tasks.find(t=>t.uid===uid);
+    if(entry) return entry.qb || TASKS[uid]?.owners?.[0] || null;
+  }
+  return TASKS[uid]?.owners?.[0] || null;
+}
+function ownerChips(owners,qb){
+  if(!owners||!owners.length)return '<span class="no-owner">Unassigned</span>';
+  return owners.map(o=>{
+    const isQb=qb&&qb===o;
+    return `<span class="owner-chip${isQb?' qb':''}">${o.split(' ')[0]}${isQb?' QB':''}</span>`;
+  }).join(' ');
+}
+function depChips(preds){
+  return preds.map(p=>{
+    const t=TASKS[p];
+    return `<span class="dep-chip" title="${t?t.name:'Task '+p}">→#${p}</span>`;
+  }).join(' ');
+}
+function updateEditCount(){
+  const el=document.getElementById('edit-count');
+  el.textContent=editedTasks.size>0?`(${editedTasks.size} edited)`:'';
+}
+
+// ══════════════════════════════════════
+// TABS
+// ══════════════════════════════════════
+function switchTab(name,btn){
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+  if(name==='gantt')renderGantt();
+  if(name==='sprint')renderSprintUI();
+}
+
+// ══════════════════════════════════════
+// TASK LIST
+// ══════════════════════════════════════
+let activeAddForm = null; // uid of parent where form is open, or '__root__' for top-level
+let filterPerson = null;
+let filterMilestones = false;
+let filterSearch = '';
+let activeGroupUid = TOP_LEVEL[0] ?? null; // active sheet tab — ephemeral, resets to first group on reload
+
+let _filterSearchTimer = null;
+function filterSearchHandler(val) {
+  clearTimeout(_filterSearchTimer);
+  _filterSearchTimer = setTimeout(() => {
+    filterSearch = val.trim();
+    document.getElementById('filter-search-clear').style.display = filterSearch ? 'inline' : 'none';
+    renderList();
+  }, 150);
+}
+function clearFilterSearch() {
+  filterSearch = '';
+  document.getElementById('filter-search').value = '';
+  document.getElementById('filter-search-clear').style.display = 'none';
+  renderList();
+}
+
+function renderFilterBar() {
+  const sel = document.getElementById('filter-person');
+  if (!sel) return;
+  const current = filterPerson || '';
+  sel.innerHTML = '<option value="">All people</option>' +
+    ALL_PEOPLE.map(p => `<option value="${escHtml(p)}"${p === current ? ' selected' : ''}>${escHtml(p)}</option>`).join('');
+  document.getElementById('filter-milestones-btn')?.classList.toggle('active', filterMilestones);
+}
+
+function renderList(){
+  const el = document.getElementById('list-content');
+  // Show inline form at root level when active; no add button in list body (lives in sheet tabs)
+  const rootControl = activeAddForm === '__root__'
+    ? renderInlineForm('__root__', 0)
+    : '';
+
+  if (filterMilestones) {
+    const msUids = TASK_ORDER.filter(uid => TASKS[uid]?.milestone);
+    el.innerHTML = msUids.map(uid => renderNode(uid, 1)).join('') + rootControl;
+    renderSheetTabs();
+    return;
+  }
+
+  const groupHtml = activeGroupUid ? renderNode(activeGroupUid, 0) : '';
+  el.innerHTML = groupHtml + rootControl;
+  renderSheetTabs();
+}
+
+function renderNode(uid,depth){
+  const t=TASKS[uid]; if(!t)return '';
+  const ch=t.children||[];
+  const changed=editedTasks.has(uid);
+
+  if(depth===0){
+    const childrenHtml = ch.map(c=>renderNode(c,depth+1)).join('');
+    if(filterPerson && !childrenHtml.trim()) return '';
+    const addFormOrBtn = activeAddForm===uid
+      ? renderInlineForm(uid, depth+1)
+      : renderAddBtn(uid, depth+1, 'Add child task');
+    return `<div class="section-root">
+      <div class="section-root-hdr">
+        <span>🚀</span>
+        <span class="s-title">${t.name}${changed?'<span class="changed-indicator" title="Edited"></span>':''}</span>
+        <span class="s-meta">${fmt(t.start)} → ${fmt(t.end)}</span>
+        <button class="edit-btn" style="margin-left:8px;color:#fff;border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.1)" onclick="openModal('${uid}',event)">✏️ Edit</button>
+      </div>
+      <div class="section-body">
+        ${childrenHtml}
+        ${addFormOrBtn}
+      </div>
+    </div>`;
+  }
+
+  if(t.milestone){
+    if(filterPerson && !(t.owners && t.owners.includes(filterPerson))) return '';
+    if(filterSearch && !t.name.toLowerCase().includes(filterSearch.toLowerCase())) return '';
+    return `<div class="milestone-row" style="cursor:pointer;position:relative" onclick="openModal('${uid}',event)">
+      <span class="ms-diamond">◆</span>
+      <span class="ms-name">${t.name}</span>
+      <span class="ms-date">${fmt(t.start)}</span>
+      ${ownerChips(t.owners,getTaskQb(uid))}
+      ${changed?'<span class="changed-indicator"></span>':''}
+      <div class="delete-inline-btn" onclick="deleteTaskInline('${uid}',event)" title="Delete">×</div>
+    </div>`;
+  }
+
+  if(t.summary&&ch.length){
+    const lvl=Math.min(depth,3),tid='tgl-'+uid;
+    const childrenHtml = ch.map(c=>renderNode(c,depth+1)).join('');
+    if(filterPerson && !childrenHtml.trim()) return '';
+    const addFormOrBtn = activeAddForm===uid
+      ? renderInlineForm(uid, depth+1)
+      : renderAddBtn(uid, depth+1, 'Add child task');
+    return `<div class="summary-block sl${lvl}">
+      <div class="summary-hdr" onclick="toggleNode('${tid}')">
+        <span class="toggle-icon" id="ic-${tid}">▼</span>
+        <span class="summary-name">${t.name}${changed?'<span class="changed-indicator"></span>':''}</span>
+        <div class="summary-meta">
+          ${statusBadge(t.status)}
+          ${t.issueKey?`<span class="issue-key">${t.issueKey}</span>`:''}
+          <span class="date-chip">${fmt(t.start)} → ${fmt(t.end)}</span>
+          ${ownerChips(t.owners,getTaskQb(uid))}
+          <button class="edit-btn" onclick="openModal('${uid}',event)">✏️ Edit</button>
+        </div>
+        <div class="delete-inline-btn" onclick="deleteTaskInline('${uid}',event)" title="Delete group">×</div>
+      </div>
+      <div class="summary-children" id="${tid}">
+        ${childrenHtml}
+        ${addFormOrBtn}
+      </div>
+    </div>`;
+  }
+
+  // Also handle summary with no children yet (empty group)
+  if(t.summary&&!ch.length){
+    if(filterPerson) return '';
+    const lvl=Math.min(depth,3),tid='tgl-'+uid;
+    const addFormOrBtn = activeAddForm===uid
+      ? renderInlineForm(uid, depth+1)
+      : renderAddBtn(uid, depth+1, 'Add child task');
+    return `<div class="summary-block sl${lvl}">
+      <div class="summary-hdr" onclick="toggleNode('${tid}')">
+        <span class="toggle-icon" id="ic-${tid}">▼</span>
+        <span class="summary-name">${t.name}${changed?'<span class="changed-indicator"></span>':''}</span>
+        <div class="summary-meta">
+          ${statusBadge(t.status)}
+          ${t.issueKey?`<span class="issue-key">${t.issueKey}</span>`:''}
+          <span class="date-chip">${fmt(t.start)} → ${fmt(t.end)}</span>
+          ${ownerChips(t.owners,getTaskQb(uid))}
+          <button class="edit-btn" onclick="openModal('${uid}',event)">✏️ Edit</button>
+        </div>
+        <div class="delete-inline-btn" onclick="deleteTaskInline('${uid}',event)" title="Delete">×</div>
+      </div>
+      <div class="summary-children" id="${tid}">${addFormOrBtn}</div>
+    </div>`;
+  }
+
+  const pct=t.percent;
+  if(filterPerson && !(t.owners && t.owners.includes(filterPerson))) return '';
+  if(filterSearch && !t.name.toLowerCase().includes(filterSearch.toLowerCase())) return '';
+  return `<div class="task-row" onclick="openModal('${uid}',event)" style="cursor:pointer">
+    <div class="task-main">
+      <span class="task-name">${t.name}${changed?'<span class="changed-indicator"></span>':''}</span>
+      ${t.issueKey?`<span class="issue-key">${t.issueKey}</span>`:''}
+    </div>
+    <div class="task-meta">
+      ${statusBadge(t.status)}
+      <span class="date-chip">${fmt(t.start)} → ${fmt(t.end)}</span>
+      ${ownerChips(t.owners,getTaskQb(uid))}
+      ${depChips(t.predecessors)}
+      ${pct>0?`<span style="display:inline-flex;align-items:center;gap:4px"><span style="display:inline-block;height:5px;width:${Math.min(pct*.6,60)}px;border-radius:3px;background:var(--accent)"></span><span style="font-size:10px;color:var(--muted)">${pct}%</span></span>`:''}
+    </div>
+    <div class="delete-inline-btn" onclick="deleteTaskInline('${uid}',event)" title="Delete task">×</div>
+  </div>`;
+}
+
+function renderAddBtn(parentUid, depth, label){
+  const lvl = Math.min(depth, 3);
+  const marginClass = depth===0 ? 'level-0' : depth===1 ? 'level-1' : depth===2 ? 'level-2' : 'level-3';
+  return `<div class="add-task-row ${marginClass}">
+    <button class="add-task-btn" onclick="showInlineForm('${parentUid}',event)">＋ ${label}</button>
+  </div>`;
+}
+
+function renderInlineForm(parentUid, depth){
+  const lvl = depth===0?'level-0':depth===1?'level-1':depth===2?'level-2':'level-3';
+  const statOpts = ALL_STATUSES.map(s=>`<option value="${s}" ${s==='To Do'?'selected':''}>${s}</option>`).join('');
+  const today = new Date().toISOString().slice(0,10);
+  return `<div class="inline-add-form ${lvl}" id="inline-form-${parentUid}" onclick="event.stopPropagation()">
+    <div class="inline-form-row">
+      <input class="inline-input name" id="ift-name-${parentUid}" type="text" placeholder="Task name…" onkeydown="handleInlineKey(event,'${parentUid}')">
+      <input class="inline-input date" id="ift-start-${parentUid}" type="date" value="${today}">
+      <input class="inline-input date" id="ift-end-${parentUid}" type="date" value="${today}">
+    </div>
+    <div class="inline-form-row">
+      <select class="inline-select" id="ift-status-${parentUid}">${statOpts}</select>
+      <input class="inline-input" id="ift-key-${parentUid}" type="text" placeholder="Issue key (opt)" style="width:130px">
+      <div class="inline-form-actions">
+        <button class="inline-save-btn" onclick="commitInlineAdd('${parentUid}',event)">Add Task</button>
+        <button class="inline-cancel-btn" onclick="cancelInlineAdd(event)">Cancel</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+function showInlineForm(parentUid, e){
+  if(e)e.stopPropagation();
+  activeAddForm = parentUid;
+  renderList();
+  // focus the name input after render
+  setTimeout(()=>{
+    const inp = document.getElementById('ift-name-'+parentUid);
+    if(inp) inp.focus();
+  }, 30);
+}
+
+function cancelInlineAdd(e){
+  if(e)e.stopPropagation();
+  activeAddForm = null;
+  renderList();
+}
+
+function renderSheetTabs(){
+  const tabs = TOP_LEVEL.map(uid => {
+    const name = TASKS[uid]?.name ?? uid;
+    const active = uid === activeGroupUid;
+    return `<div class="sheet-tab${active ? ' active' : ''}" data-uid="${escHtml(uid)}" onclick="switchGroup(this.dataset.uid)">${escHtml(name)}</div>`;
+  }).join('');
+  const addTab = `<div class="sheet-tab sheet-tab-add" onclick="showInlineForm('__root__',event)" title="Add top-level group">＋</div>`;
+  const html = tabs + addTab;
+  ['sheet-tabs', 'gantt-sheet-tabs'].forEach(id => {
+    const el = document.getElementById(id);
+    if(el) el.innerHTML = html;
+  });
+}
+
+function switchGroup(uid){
+  activeGroupUid = uid;
+  activeAddForm = null;
+  renderList();
+  if(document.getElementById('tab-gantt').classList.contains('active')) renderGantt();
+}
+
+function handleInlineKey(e, parentUid){
+  if(e.key==='Enter') commitInlineAdd(parentUid, e);
+  if(e.key==='Escape') cancelInlineAdd(e);
+}
+
+function commitInlineAdd(parentUid, e){
+  if(e)e.stopPropagation();
+  const nameEl = document.getElementById('ift-name-'+parentUid);
+  const name = (nameEl?.value||'').trim();
+  if(!name){ nameEl?.focus(); return; }
+
+  const start = document.getElementById('ift-start-'+parentUid)?.value || '';
+  const end   = document.getElementById('ift-end-'+parentUid)?.value || start;
+  const status = document.getElementById('ift-status-'+parentUid)?.value || 'To Do';
+  const issueKey = document.getElementById('ift-key-'+parentUid)?.value.trim() || '';
+
+  // Determine parent level for new task level
+  let newLevel = 0;
+  let parentTask = null;
+  if(parentUid !== '__root__'){
+    parentTask = TASKS[parentUid];
+    newLevel = (parentTask?.level ?? -1) + 1;
+  }
+
+  const uid = 'custom-' + Date.now();
+  TASKS[uid] = {
+    uid, name,
+    level: newLevel,
+    summary: false,
+    milestone: false,
+    percent: 0,
+    issueKey,
+    status,
+    predecessors: [],
+    start, end,
+    owners: [],
+    children: [],
+    notes: '',
+    isNew: true
+  };
+
+  // Insert into parent's children or top level
+  if(parentUid === '__root__'){
+    TOP_LEVEL.push(uid);
+    activeGroupUid = uid; // switch to the newly created group
+  } else {
+    if(!TASKS[parentUid].children) TASKS[parentUid].children = [];
+    TASKS[parentUid].children.push(uid);
+  }
+
+  // Insert into TASK_ORDER after parent's last descendant
+  if(parentUid === '__root__'){
+    TASK_ORDER.push(uid);
+  } else {
+    const lastDesc = getLastDescendant(parentUid);
+    const insertAfter = lastDesc || parentUid;
+    const idx = TASK_ORDER.indexOf(insertAfter);
+    TASK_ORDER.splice(idx+1, 0, uid);
+  }
+
+  editedTasks.add(uid);
+  updateEditCount();
+  activeAddForm = null;
+  renderList();
+
+  // Brief highlight on new task
+  setTimeout(()=>{
+    const rows = document.querySelectorAll('.task-row');
+    rows.forEach(r=>{
+      if(r.querySelector('.task-name')?.textContent.includes(name)){
+        r.style.background='#eef1ff';
+        setTimeout(()=>r.style.background='',800);
+      }
+    });
+  },50);
+}
+
+function getGroupUids(uid){
+  const result = new Set();
+  function walk(u){
+    result.add(u);
+    (TASKS[u]?.children || []).forEach(walk);
+  }
+  walk(uid);
+  return result;
+}
+
+function getLastDescendant(uid){
+  const t = TASKS[uid];
+  if(!t||!t.children||!t.children.length) return uid;
+  return getLastDescendant(t.children[t.children.length-1]);
+}
+
+function deleteTaskInline(uid, e){
+  if(e){ e.stopPropagation(); e.preventDefault(); }
+  const t = TASKS[uid];
+  const name = t?.name || 'this task';
+  const hasChildren = t?.children?.length > 0;
+  const msg = hasChildren
+    ? `Delete "${name}" and all its ${t.children.length} child task(s)?`
+    : `Delete "${name}"?`;
+  if(!confirm(msg)) return;
+  removeTaskDeep(uid);
+  updateEditCount();
+  renderList();
+  if(document.getElementById('tab-gantt').classList.contains('active')) renderGantt();
+  if(document.getElementById('tab-sprint').classList.contains('active')) renderTaskPool();
+}
+
+function removeTaskDeep(uid){
+  const t = TASKS[uid];
+  if(!t) return;
+  // recursively remove children first
+  (t.children||[]).slice().forEach(c => removeTaskDeep(c));
+  // remove from any parent's children array
+  Object.values(TASKS).forEach(pt=>{
+    if(pt.children) pt.children = pt.children.filter(c=>c!==uid);
+  });
+  // remove from TOP_LEVEL
+  const ti = TOP_LEVEL.indexOf(uid);
+  if(ti>-1) TOP_LEVEL.splice(ti,1);
+  if(activeGroupUid === uid) activeGroupUid = TOP_LEVEL[0] ?? null;
+  // remove from TASK_ORDER
+  const oi = TASK_ORDER.indexOf(uid);
+  if(oi>-1) TASK_ORDER.splice(oi,1);
+  // remove from sprint tasks
+  sprints.forEach(s => { s.tasks = s.tasks.filter(t=>t!==uid); });
+  selectedPoolTasks.delete(uid);
+  editedTasks.delete(uid);
+  delete TASKS[uid];
+}
+
+function toggleNode(id){
+  const el=document.getElementById(id),ic=document.getElementById('ic-'+id);
+  const h=el.style.display==='none';
+  el.style.display=h?'':'none';
+  ic.classList.toggle('closed',!h);
+}
+
+// ══════════════════════════════════════
+// EDIT MODAL
+// ══════════════════════════════════════
+function openModal(uid, e){
+  if(e)e.stopPropagation();
+  modalUid=uid;
+  const t=TASKS[uid];
+  modalTempOwners=[...(t.owners||[])];
+  document.getElementById('modal-title').textContent=t.summary?'Edit Summary Task':(t.milestone?'Edit Milestone':'Edit Task');
+
+  const statOpts=ALL_STATUSES.map(s=>`<option value="${s}" ${t.status===s?'selected':''}>${s}</option>`).join('');
+  const allPeopleOpts=ALL_PEOPLE.map(p=>`<option value="${p}">${p}</option>`).join('');
+
+  document.getElementById('modal-body').innerHTML=`
+    <div class="field-group">
+      <span class="field-label">Task Name</span>
+      <input class="field-input" id="f-name" type="text" value="${escHtml(t.name)}">
+    </div>
+    <div class="field-group">
+      <span class="field-label">Issue Key (Jira)</span>
+      <input class="field-input" id="f-issuekey" type="text" value="${escHtml(t.issueKey||'')}" placeholder="e.g. DEMO-123">
+    </div>
+    <div class="field-row">
+      <div class="field-group">
+        <span class="field-label">Status</span>
+        <select class="field-input" id="f-status">${statOpts}</select>
+      </div>
+      <div class="field-group">
+        <span class="field-label">% Complete</span>
+        <input class="field-input" id="f-pct" type="number" min="0" max="100" value="${t.percent||0}" style="width:80px">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field-group">
+        <span class="field-label">Start Date</span>
+        <input class="field-input" id="f-start" type="date" value="${t.start||''}" oninput="syncDuration()">
+      </div>
+      <div class="field-group">
+        <span class="field-label">End Date</span>
+        <input class="field-input" id="f-end" type="date" value="${t.end||''}" oninput="syncDuration()">
+      </div>
+      <div class="field-group">
+        <span class="field-label">Duration (days)</span>
+        <input class="field-input" id="f-dur" type="number" min="0" value="${Math.max(0,Math.round(diffDays(t.start||'',t.end||'')))}" style="width:70px" oninput="syncEndFromDur()">
+      </div>
+    </div>
+    <div style="background:#fff8e1;border:1px solid #ffe082;border-radius:4px;padding:6px 10px;font-size:11px;color:#f57f17;display:flex;align-items:center;gap:6px">
+      ⚡ <span>Changing dates will cascade to successor tasks (FS dependencies) and recalculate all parent summaries.</span>
+    </div>
+    <div class="field-group">
+      <span class="field-label">Owners</span>
+      <div class="owners-editor">
+        <div class="owners-list" id="modal-owners-list"></div>
+        <div class="owners-add-row">
+          <select id="owner-select">
+            <option value="">— pick a person —</option>
+            ${allPeopleOpts}
+            <option value="__custom__">+ Type custom name…</option>
+          </select>
+          <button onclick="addOwnerFromModal()">+ Add</button>
+        </div>
+        <div id="custom-owner-row" style="display:none;margin-top:4px">
+          <input class="field-input" id="custom-owner-input" type="text" placeholder="Full name">
+        </div>
+      </div>
+    </div>
+    <div class="field-group">
+      <span class="field-label">Notes / Description</span>
+      <textarea class="field-input field-textarea" id="f-notes">${escHtml(t.notes||'')}</textarea>
+    </div>
+  `;
+
+  document.getElementById('owner-select').onchange=function(){
+    document.getElementById('custom-owner-row').style.display=this.value==='__custom__'?'block':'none';
+  };
+
+  renderModalOwners();
+  document.getElementById('modal-overlay').classList.remove('hidden');
+  document.getElementById('f-name').focus();
+}
+
+function escHtml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function syncDuration(){
+  const s=document.getElementById('f-start')?.value;
+  const e=document.getElementById('f-end')?.value;
+  const dur=document.getElementById('f-dur');
+  if(s&&e&&dur) dur.value=Math.max(0,Math.round(diffDays(s,e)));
+}
+
+function syncEndFromDur(){
+  const s=document.getElementById('f-start')?.value;
+  const dur=parseInt(document.getElementById('f-dur')?.value)||0;
+  const endEl=document.getElementById('f-end');
+  if(s&&endEl) endEl.value=addDays(s,dur);
+}
+
+function renderModalOwners(){
+  const qb = getTaskQb(modalUid);
+  document.getElementById('modal-owners-list').innerHTML=
+    modalTempOwners.length===0
+      ? '<span class="no-owner">None assigned</span>'
+      : modalTempOwners.map((o,i)=>{
+          const isQb = qb && qb === o;
+          return `<div class="owner-edit-chip">${o}${isQb?' <span style="font-size:10px;opacity:.7;margin-left:2px">(QB)</span>':''}<button class="rm" onclick="removeModalOwner(${i})">×</button></div>`;
+        }).join('');
+}
+
+function removeModalOwner(i){
+  modalTempOwners.splice(i,1);
+  renderModalOwners();
+}
+
+function addOwnerFromModal(){
+  const sel=document.getElementById('owner-select');
+  let name=sel.value;
+  if(name==='__custom__'){
+    name=(document.getElementById('custom-owner-input').value||'').trim();
+    if(!name)return;
+    if(!ALL_PEOPLE.includes(name))ALL_PEOPLE.push(name);
+  }
+  if(!name||modalTempOwners.includes(name))return;
+  modalTempOwners.push(name);
+  renderModalOwners();
+  sel.value='';
+  document.getElementById('custom-owner-row').style.display='none';
+}
+
+function saveModal(){
+  const t=TASKS[modalUid];
+  const oldStart = t.start;
+  const oldEnd   = t.end;
+  t.name=document.getElementById('f-name').value.trim()||t.name;
+  t.issueKey=document.getElementById('f-issuekey').value.trim();
+  t.status=document.getElementById('f-status').value;
+  t.percent=parseInt(document.getElementById('f-pct').value)||0;
+  t.start=document.getElementById('f-start').value||t.start;
+  t.end=document.getElementById('f-end').value||t.end;
+  t.owners=[...modalTempOwners];
+  t.notes=document.getElementById('f-notes').value;
+  editedTasks.add(modalUid);
+
+  // Propagate if dates changed
+  if(t.start !== oldStart || t.end !== oldEnd) {
+    propagateDurationChange(modalUid, oldStart, oldEnd);
+  }
+
+  updateEditCount();
+  closeModal();
+  renderList();
+  if(document.getElementById('tab-gantt').classList.contains('active'))renderGantt();
+  if(document.getElementById('tab-sprint').classList.contains('active'))renderTaskPool();
+}
+
+// ══════════════════════════════════════
+// DEPENDENCY PROPAGATION ENGINE
+// ══════════════════════════════════════
+
+// Build a map: taskUid -> array of taskUids that list it as a predecessor
+function buildSuccessorMap() {
+  const map = {};
+  Object.values(TASKS).forEach(t => {
+    (t.predecessors||[]).forEach(predUid => {
+      if(!map[predUid]) map[predUid] = [];
+      if(!map[predUid].includes(t.uid)) map[predUid].push(t.uid);
+    });
+  });
+  return map;
+}
+
+// Find the direct parent (summary task that contains this uid in its children)
+function getParentUid(uid) {
+  for(const [pUid, pt] of Object.entries(TASKS)) {
+    if(pt.children && pt.children.includes(uid)) return pUid;
+  }
+  return null;
+}
+
+// Add calendar days to a date string, skipping nothing (simple calendar days)
+function addDays(dateStr, days) {
+  const d = new Date(dateStr);
+  d.setDate(d.getDate() + Math.round(days));
+  return d.toISOString().slice(0,10);
+}
+
+function diffDays(a, b) {
+  return (new Date(b) - new Date(a)) / 86400000;
+}
+
+// Core propagation: when uid's start/end changed, cascade to successors and update parents
+function propagateDurationChange(uid, oldStart, oldEnd) {
+  const t = TASKS[uid];
+  if(!t) return;
+
+  const startShift = diffDays(oldStart, t.start);  // how many days start moved
+  const durationOld = diffDays(oldStart, oldEnd);
+  const durationNew = diffDays(t.start, t.end);
+  const endShift = diffDays(oldEnd, t.end);         // how many days end moved
+
+  const visited = new Set();
+  const queue = [];
+
+  // 1. Push FS successors (tasks that start after this one ends)
+  const succMap = buildSuccessorMap();
+  const successors = succMap[uid] || [];
+  successors.forEach(succUid => {
+    if(!visited.has(succUid)) queue.push({uid: succUid, endShift});
+  });
+
+  // 2. Process cascade
+  while(queue.length) {
+    const {uid: sUid, endShift: shift} = queue.shift();
+    if(visited.has(sUid)) continue;
+    visited.add(sUid);
+    const s = TASKS[sUid];
+    if(!s || (!s.start && !s.end)) continue;
+
+    const oldSStart = s.start;
+    const oldSEnd   = s.end;
+    const dur = diffDays(s.start, s.end); // preserve duration
+
+    s.start = addDays(s.start, shift);
+    s.end   = addDays(s.start, dur);      // keep same span
+    editedTasks.add(sUid);
+
+    // Push this task's successors too
+    const nextSuccs = succMap[sUid] || [];
+    const newEndShift = diffDays(oldSEnd, s.end);
+    nextSuccs.forEach(nUid => {
+      if(!visited.has(nUid)) queue.push({uid: nUid, endShift: newEndShift});
+    });
+  }
+
+  // 3. Update ALL parent summary tasks bottom-up
+  updateAllParents();
+}
+
+// Walk every summary task and recompute its start/end from its leaf descendants
+function updateAllParents() {
+  // Process in reverse order (deepest first) by sorting by level descending
+  const summaries = Object.values(TASKS)
+    .filter(t => t.summary)
+    .sort((a,b) => b.level - a.level);
+
+  summaries.forEach(s => {
+    const leaves = getLeafDatesUnder(s.uid);
+    if(leaves.starts.length === 0) return;
+    const newStart = leaves.starts.reduce((a,b) => a < b ? a : b);
+    const newEnd   = leaves.ends.reduce((a,b)   => a > b ? a : b);
+    if(s.start !== newStart || s.end !== newEnd) {
+      s.start = newStart;
+      s.end   = newEnd;
+      editedTasks.add(s.uid);
+    }
+  });
+}
+
+// Collect all start/end dates of non-summary descendants of uid
+function getLeafDatesUnder(uid) {
+  const result = {starts:[], ends:[]};
+  function walk(u) {
+    const t = TASKS[u];
+    if(!t) return;
+    if(!t.summary && !t.milestone && t.start && t.end) {
+      result.starts.push(t.start);
+      result.ends.push(t.end);
+    }
+    (t.children||[]).forEach(walk);
+  }
+  (TASKS[uid]?.children||[]).forEach(walk);
+  return result;
+}
+
+function deleteTask(){
+  if(!confirm('Delete this task? It will be removed from the task list.'))return;
+  removeTaskDeep(modalUid);
+  updateEditCount();
+  closeModal();
+  renderList();
+  if(document.getElementById('tab-gantt').classList.contains('active'))renderGantt();
+  if(document.getElementById('tab-sprint').classList.contains('active'))renderTaskPool();
+}
+
+function closeModal(){
+  document.getElementById('modal-overlay').classList.add('hidden');
+  modalUid=null;
+}
+
+function maybeCloseModal(e){
+  if(e.target===document.getElementById('modal-overlay'))closeModal();
+}
+
+// ══════════════════════════════════════
+// GANTT
+// ══════════════════════════════════════
+function getTotalPx(){
+  const wrap=document.getElementById('gantt-timeline-wrap');
+  return Math.round((wrap?wrap.clientWidth||900:900)*zoomPct/100);
+}
+function renderGantt(){
+  const px=getTotalPx();
+  renderGanttHead(px);
+  renderGanttBody(px);
+  syncGanttScroll();
+  renderSheetTabs();
+}
+function renderGanttHead(px){
+  const canvas=document.getElementById('gantt-head-canvas');
+  canvas.style.width=px+'px';
+  let h='';
+  let d=new Date(MIN_DATE);
+  while(d<=MAX_DATE){
+    const x=((d-MIN_DATE)/TOTAL_MS)*px;
+    h+=`<div class="tick-month" style="left:${x}px"><span class="tick-month-lbl">${d.toLocaleDateString('en-GB',{month:'short',year:'numeric'})}</span></div>`;
+    d=new Date(d.getFullYear(),d.getMonth()+1,1);
+  }
+  d=new Date(MIN_DATE);
+  while(d<=MAX_DATE){
+    const x=((d-MIN_DATE)/TOTAL_MS)*px;
+    h+=`<div class="tick-week" style="left:${x}px"><span class="tick-week-lbl">${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})}</span></div>`;
+    d=new Date(d.getTime()+7*86400000);
+  }
+  const tx=((TODAY-MIN_DATE)/TOTAL_MS)*px;
+  h+=`<div class="today-head-line" style="left:${tx}px"><span class="today-head-lbl">Today</span></div>`;
+  canvas.innerHTML=h;
+}
+function getVisRows(){
+  const groupSet = activeGroupUid ? getGroupUids(activeGroupUid) : null;
+  return TASK_ORDER.filter(uid=>{
+    if(!TASKS[uid])return false;
+    if(groupSet && !groupSet.has(uid))return false;
+    const t=TASKS[uid];
+    if(ganttFilterMode==='summary')return t.summary||t.milestone;
+    if(ganttFilterMode==='leaf')return !t.summary&&!t.milestone;
+    if(ganttFilterMode==='milestone')return t.milestone;
+    return true;
+  });
+}
+function renderGanttBody(px){
+  const rows=getVisRows();
+  const lc=document.getElementById('gantt-label-col');
+  const canvas=document.getElementById('gantt-timeline-canvas');
+  canvas.style.width=px+'px';
+  canvas.style.minHeight=(rows.length*30)+'px';
+  const tx=((TODAY-MIN_DATE)/TOTAL_MS)*px;
+  let lh='',th='';
+  rows.forEach(uid=>{
+    const t=TASKS[uid];
+    if(!t)return;
+    const ind=t.level*14;
+    const rc=t.milestone?'r-milestone':t.summary?'r-summary':'';
+    const deps=t.predecessors.map(p=>{
+      const pt=TASKS[p];
+      return `<span class="gantt-lbl-dep" title="${pt?pt.name:'Task '+p}">→#${p}</span>`;
+    }).join('');
+    const changed=editedTasks.has(uid);
+    lh+=`<div class="gantt-label-cell ${rc}" style="padding-left:${ind+8}px" onclick="openModal('${uid}',event)" title="Click to edit: ${t.name}">
+      ${t.milestone?'◆ ':''}<span class="gantt-lbl-text">${t.name}${changed?' ●':''}</span>${deps}
+    </div>`;
+    let bar='';
+    if(t.milestone){
+      const x=dateToPx(t.start,px);
+      bar=`<div class="gantt-ms-marker" style="left:${x}px" onclick="openModal('${uid}',event)" title="${t.name} — ${fmt(t.start)}">◆</div>`;
+    }else if(t.summary){
+      const x=dateToPx(t.start,px),w=Math.max(daysToW(t.start,t.end,px),4);
+      const c=STATUS_COLORS[t.status]||'#757575';
+      bar=`<div class="gantt-sum-bar" style="left:${x}px;width:${w}px;background:${c}" onclick="openModal('${uid}',event)" title="${t.name}"></div>`;
+    }else{
+      const x=dateToPx(t.start,px),w=Math.max(daysToW(t.start,t.end,px),4);
+      const c=STATUS_COLORS[t.status]||'#757575';
+      bar=`<div class="gantt-bar" style="left:${x}px;width:${w}px;background:${c}" onclick="openModal('${uid}',event)" title="${t.name}&#10;${fmt(t.start)} → ${fmt(t.end)}&#10;${t.status||'—'}&#10;${(t.owners||[]).join(', ')||'Unassigned'}"></div>`;
+    }
+    bar+=`<div class="today-line" style="left:${tx}px"></div>`;
+    th+=`<div class="gantt-trow ${rc}">${bar}</div>`;
+  });
+  lc.innerHTML=lh;
+  canvas.innerHTML=th;
+}
+function syncGanttScroll(){
+  const tw=document.getElementById('gantt-timeline-wrap');
+  const lc=document.getElementById('gantt-label-col');
+  const ht=document.getElementById('gantt-head-timeline');
+  tw.onscroll=function(){ ht.scrollLeft=this.scrollLeft; lc.scrollTop=this.scrollTop; };
+  const px=getTotalPx();
+  const tx=((TODAY-MIN_DATE)/TOTAL_MS)*px;
+  setTimeout(()=>{ tw.scrollLeft=Math.max(0,tx-200); },50);
+}
+function onZoom(v){
+  zoomPct=parseInt(v);
+  document.getElementById('zoomVal').textContent=v+'%';
+  renderGantt();
+}
+function ganttFilter(mode,btn){
+  ganttFilterMode=mode;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderGantt();
+}
+
+// ══════════════════════════════════════
+// SPRINT BUILDER
+// ══════════════════════════════════════
+let activeComponentFilter = null;
+let openPopover = null;
+
+function getComponents() {
+  const comps = [];
+  TOP_LEVEL.forEach(rootUid => {
+    const root = TASKS[rootUid];
+    if (!root) return;
+    (root.children || []).forEach(uid => {
+      const t = TASKS[uid];
+      if (t && t.summary) comps.push({ uid, name: t.name });
+    });
+  });
+  return comps;
+}
+
+function getLeafDescendants(uid) {
+  const t = TASKS[uid];
+  if (!t) return [];
+  if (!t.summary && !t.milestone) return [uid];
+  return (t.children || []).flatMap(c => getLeafDescendants(c));
+}
+
+function renderSprintUI() {
+  renderComponentFilter();
+  renderPeopleGrid();
+  renderTaskPool();
+  renderSprintsBoard();
+}
+
+function renderComponentFilter() {
+  const comps = getComponents();
+  const wrap = document.getElementById('component-chips');
+  if (!wrap) return;
+  wrap.innerHTML = `<span class="comp-chip ${activeComponentFilter===null?'active':''}" onclick="setComponentFilter(null)">All</span>` +
+    comps.map(c => `<span class="comp-chip ${activeComponentFilter===c.uid?'active':''}" onclick="setComponentFilter('${c.uid}')">${c.name}</span>`).join('');
+}
+
+function setComponentFilter(uid) {
+  activeComponentFilter = uid;
+  renderComponentFilter();
+  renderTaskPool();
+}
+
+function renderPeopleGrid() {
+  renderFilterBar();
+  const ORIG = ['Alice Adams', 'Bob Brown', 'Carol Davis', 'Dan Evans', 'Erin Foster'];
+  const grid = document.getElementById('people-grid');
+  if (!grid) return;
+  grid.innerHTML = ALL_PEOPLE.map(p => {
+    const sel = selectedPeople.has(p);
+    const isOrig = ORIG.includes(p);
+    return `<div class="person-chip ${sel?'selected':''}" onclick="togglePerson(${escHtml(JSON.stringify(p))})">
+      ${escHtml(p.split(' ')[0])}
+    </div>`;
+  }).join('');
+}
+
+function openTeamModal() {
+  renderTeamModal();
+  document.getElementById('team-modal-overlay').classList.remove('hidden');
+  document.getElementById('team-add-input').value = '';
+}
+
+function closeTeamModal() {
+  document.getElementById('team-modal-overlay').classList.add('hidden');
+}
+
+function maybeCloseTeamModal(e) {
+  if (e.target === document.getElementById('team-modal-overlay')) closeTeamModal();
+}
+
+function renderTeamModal() {
+  const list = document.getElementById('team-roster-list');
+  if (!list) return;
+  if (!ALL_PEOPLE.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:12px;font-style:italic;padding:4px 0">No team members yet.</div>';
+    return;
+  }
+  list.innerHTML = ALL_PEOPLE.map(p =>
+    `<div class="team-roster-row">
+      <span class="team-roster-name">${escHtml(p)}</span>
+      <button class="team-roster-rm" onclick="removeTeamMember(${escHtml(JSON.stringify(p))})">✕</button>
+    </div>`
+  ).join('');
+}
+
+function addTeamMember() {
+  const input = document.getElementById('team-add-input');
+  const name = (input.value || '').trim();
+  if (!name || ALL_PEOPLE.includes(name)) { input.value = ''; return; }
+  ALL_PEOPLE.push(name);
+  renderPeopleGrid();
+  renderTeamModal();
+  input.value = '';
+  debouncedSave();
+}
+
+function removeTeamMember(name) {
+  ALL_PEOPLE = ALL_PEOPLE.filter(p => p !== name);
+  selectedPeople.delete(name);
+  if (filterPerson === name) filterPerson = null;
+  sprints.forEach(s => {
+    s.people = s.people.filter(p => p !== name);
+    s.tasks.forEach(entry => {
+      entry.people = entry.people.filter(p => p !== name);
+      if (entry.qb === name) entry.qb = entry.people[0] || null;
+    });
+  });
+  renderPeopleGrid();
+  renderTeamModal();
+  renderSprintsBoard();
+  debouncedSave();
+}
+
+function addCustomPerson() {
+  const input = document.getElementById('new-person-input');
+  const name = (input.value || '').trim();
+  if (!name) return;
+  if (!ALL_PEOPLE.includes(name)) {
+    ALL_PEOPLE.push(name);
+    renderPeopleGrid();
+    const sel = document.getElementById('owner-select');
+    if (sel) {
+      const opt = document.createElement('option');
+      opt.value = name; opt.textContent = name;
+      sel.insertBefore(opt, sel.lastElementChild);
+    }
+  }
+  input.value = '';
+}
+
+function removeCustomPerson(name, e) {
+  e.stopPropagation();
+  ALL_PEOPLE = ALL_PEOPLE.filter(p => p !== name);
+  selectedPeople.delete(name);
+  if (filterPerson === name) filterPerson = null;
+  renderPeopleGrid();
+}
+
+function togglePerson(name) {
+  if (selectedPeople.has(name)) selectedPeople.delete(name);
+  else selectedPeople.add(name);
+  renderPeopleGrid();
+}
+
+function renderTaskPool(searchVal) {
+  const search = (searchVal || document.getElementById('pool-search')?.value || '').toLowerCase();
+  let candidateUids = null;
+  if (activeComponentFilter) {
+    candidateUids = new Set(getLeafDescendants(activeComponentFilter));
+  }
+  const pool = TASK_ORDER.filter(uid => {
+    if (!TASKS[uid]) return false;
+    const t = TASKS[uid];
+    if (t.summary || t.milestone) return false;
+    if (candidateUids && !candidateUids.has(uid)) return false;
+    if (search && !t.name.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  const countEl = document.getElementById('pool-count');
+  if (countEl) countEl.textContent = pool.length + ' tasks';
+  const poolEl = document.getElementById('task-pool');
+  if (!poolEl) return;
+  poolEl.innerHTML = pool.map(uid => {
+    const t = TASKS[uid];
+    const inSprint = selectedPoolTasks.has(uid);
+    const c = STATUS_COLORS[t.status] || '#757575';
+    const parentName = getParentSummaryName(uid);
+    return `<div class="pool-task ${inSprint?'in-sprint':''}" onclick="togglePoolTask('${uid}')">
+      <input type="checkbox" style="flex-shrink:0;margin-top:2px;accent-color:var(--accent)" ${inSprint?'checked':''} readonly>
+      <div style="flex:1;min-width:0">
+        <div class="pool-task-name">${t.name}</div>
+        <div class="pool-task-meta">
+          <span class="badge" style="background:${c}18;color:${c};border:1px solid ${c}33;font-size:10px;padding:1px 5px">${t.status||'—'}</span>
+          ${t.issueKey?`<span class="issue-key" style="font-size:10px">${t.issueKey}</span>`:''}
+          ${parentName?`<span style="font-size:10px;color:var(--muted);font-style:italic">${parentName}</span>`:''}
+          <span class="date-chip">${fmt(t.start)} → ${fmt(t.end)}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function getParentSummaryName(uid) {
+  for (const [, pt] of Object.entries(TASKS)) {
+    if (pt.children && pt.children.includes(uid) && pt.summary) return pt.name;
+  }
+  return '';
+}
+
+function togglePoolTask(uid) {
+  if (selectedPoolTasks.has(uid)) selectedPoolTasks.delete(uid);
+  else selectedPoolTasks.add(uid);
+  renderTaskPool();
+}
+
+function generateSprint() {
+  if (selectedPoolTasks.size === 0) { alert('Select at least one task from the pool.'); return; }
+  const startVal = document.getElementById('sprint-start').value;
+  const dur = parseInt(document.getElementById('sprint-duration').value) || 14;
+  const num = parseInt(document.getElementById('sprint-num').value) || (sprints.length + 1);
+  const startDate = new Date(startVal);
+  const endDate = new Date(startDate.getTime() + dur * 86400000);
+  const endStr = endDate.toISOString().slice(0, 10);
+  const sprintPeople = selectedPeople.size > 0 ? [...selectedPeople] : [];
+  const taskEntries = [...selectedPoolTasks].map(uid => {
+    const owners = TASKS[uid]?.owners || [];
+    return { uid, people: [...owners], qb: owners[0] || null };
+  });
+  sprints.push({ id: Date.now(), name: `Sprint ${num}`, start: startVal, end: endStr, people: sprintPeople, tasks: taskEntries, qb: null });
+  document.getElementById('sprint-start').value = new Date(endDate.getTime() + 86400000).toISOString().slice(0, 10);
+  document.getElementById('sprint-num').value = num + 1;
+  selectedPoolTasks.clear();
+  renderSprintsBoard();
+  renderTaskPool();
+}
+
+function renderSprintsBoard() {
+  const board = document.getElementById('sprints-board');
+  if (!board) return;
+  if (!sprints.length) {
+    board.innerHTML = '<div class="sprint-no-sprints">No sprints yet — select tasks from the pool and click ⚡ Create Sprint</div>';
+    return;
+  }
+  board.innerHTML = sprints.map(s => {
+    const availPeople = s.people.length ? s.people : ALL_PEOPLE;
+    const rows = s.tasks.map(entry => {
+      const t = TASKS[entry.uid]; if (!t) return '';
+      const c = STATUS_COLORS[t.status] || '#757575';
+      const peopleChips = entry.people.map(p => {
+        const isQb = entry.qb === p;
+        const label = escHtml(p.split(' ')[0]) + (isQb ? ' QB' : '');
+        const cls = 'stt-person-chip' + (isQb ? ' qb' : ' clickable');
+        return `<span class="${cls}" data-action="toggle-qb" data-sprint="${s.id}" data-task="${entry.uid}" data-person="${p}">${label}<button class="rm-sp" data-action="remove-person" data-sprint="${s.id}" data-task="${entry.uid}" data-person="${p}">×</button></span>`;
+      }).join('');
+      const unassigned = availPeople.filter(p => !entry.people.includes(p));
+      const addBtn = unassigned.length > 0
+        ? `<button class="stt-add-person" data-action="open-popover" data-sprint="${s.id}" data-task="${entry.uid}">＋ assign</button>`
+        : '';
+      const pct = Math.min(Math.max(parseInt(t.percent) || 0, 0), 100);
+      return `<tr>
+        <td><span class="stt-name" data-action="edit-task" data-task="${entry.uid}">${t.name}</span>${t.issueKey?`<span class="issue-key" style="font-size:10px;margin-left:4px">${t.issueKey}</span>`:''}</td>
+        <td><span class="badge" style="background:${c}18;color:${c};border:1px solid ${c}33;font-size:10px">${t.status||'—'}</span></td>
+        <td><div style="display:flex;align-items:center;gap:6px"><div style="width:60px;height:6px;border-radius:3px;background:#e0e0e0;overflow:hidden"><div style="width:${pct}%;height:100%;background:var(--accent);border-radius:3px"></div></div><span style="font-size:11px;color:var(--muted);min-width:28px">${pct}%</span></div></td>
+        <td><div class="stt-people">${peopleChips}${addBtn}</div></td>
+        <td><div class="stt-remove" data-action="remove-task" data-sprint="${s.id}" data-task="${entry.uid}">×</div></td>
+      </tr>`;
+    }).join('');
+    const teamBadges = s.people.map(p => {
+      const isSprintQb = s.qb === p;
+      const cls = 'stt-person-chip' + (isSprintQb ? ' qb' : ' clickable');
+      const label = escHtml(p.split(' ')[0]) + (isSprintQb ? ' QB' : '');
+      return `<span class="${cls}" data-action="toggle-sprint-qb" data-sprint="${s.id}" data-person="${escHtml(p)}" title="${isSprintQb ? 'Click to remove as Sprint QB' : 'Click to set as Sprint QB'}">${label}<button class="rm-sp" data-action="remove-sprint-person" data-sprint="${s.id}" data-person="${escHtml(p)}">×</button></span>`;
+    }).join('');
+    const unassignedToSprint = ALL_PEOPLE.filter(p => !s.people.includes(p));
+    const addSprintPersonBtn = unassignedToSprint.length > 0
+      ? `<button class="stt-add-person" data-action="open-sprint-people-popover" data-sprint="${s.id}">＋ person</button>`
+      : '';
+    return `<div class="sprint-card" data-sprint-id="${s.id}">
+      <div class="sprint-card-hdr">
+        <span class="sprint-card-title" data-action="rename-sprint" data-sprint="${s.id}" title="Click to rename">🏃 ${s.name}</span>
+        <span class="sprint-card-dates" data-action="edit-sprint-dates" data-sprint="${s.id}" style="cursor:pointer" title="Click to edit dates">${fmt(s.start)} → ${fmt(s.end)}</span>
+        <div style="margin-left:8px;cursor:pointer;opacity:.7;font-size:16px" data-action="delete-sprint" data-sprint="${s.id}">🗑</div>
+      </div>
+      <div style="display:flex;gap:4px;flex-wrap:wrap;padding:6px 14px;background:#f8f9ff;border-bottom:1px solid var(--border);align-items:center"><span style="font-size:10px;font-weight:600;text-transform:uppercase;color:var(--text2);letter-spacing:.4px;margin-right:4px">Team:</span>${teamBadges}${addSprintPersonBtn}</div>
+      <div class="sprint-tasks">${s.tasks.length
+        ?`<table class="sprint-task-table"><thead><tr><th style="width:auto">Task</th><th style="width:200px">Status</th><th style="width:100px">Progress</th><th style="width:30%">Assigned To (Sprint)</th><th style="width:30px"></th></tr></thead><tbody>${rows}</tbody></table>`
+        :'<div class="sprint-empty">No tasks</div>'}
+        <div style="padding:6px 14px"><button class="stt-add-person" data-action="open-sprint-task-popover" data-sprint="${s.id}">＋ task</button></div></div>
+    </div>`;
+  }).join('');
+}
+
+function handleBoardClick(e) {
+  const el = e.target.closest('[data-action]');
+  if (!el) { closePopover(); return; }
+  const action = el.dataset.action;
+  const sid = parseInt(el.dataset.sprint);
+  const taskUid = el.dataset.task;
+  const person = el.dataset.person;
+  if (action === 'rename-sprint') {
+    const s = sprints.find(s => s.id === sid);
+    if (!s) return;
+    const n = prompt('Rename sprint:', s.name);
+    if (n && n.trim()) { s.name = n.trim(); renderSprintsBoard(); }
+  } else if (action === 'edit-sprint-dates') {
+    const s = sprints.find(s => s.id === sid);
+    if (!s) return;
+    const curDur = Math.round((new Date(s.end) - new Date(s.start)) / 86400000);
+    const newStart = prompt('Sprint start date (YYYY-MM-DD):', s.start);
+    if (!newStart || !newStart.match(/^\d{4}-\d{2}-\d{2}$/)) return;
+    if (isNaN(new Date(newStart).getTime())) return;
+    const newDur = parseInt(prompt('Duration (days):', curDur));
+    if (isNaN(newDur) || newDur < 1) return;
+    const endDate = new Date(new Date(newStart).getTime() + newDur * 86400000);
+    s.start = newStart;
+    s.end = endDate.toISOString().slice(0, 10);
+    renderSprintsBoard();
+    debouncedSave();
+  } else if (action === 'delete-sprint') {
+    if (confirm('Delete this sprint?')) { sprints = sprints.filter(s => s.id !== sid); renderSprintsBoard(); }
+  } else if (action === 'remove-task') {
+    const s = sprints.find(s => s.id === sid);
+    if (s) s.tasks = s.tasks.filter(t => t.uid !== taskUid);
+    renderSprintsBoard();
+  } else if (action === 'edit-task') {
+    openModal(taskUid, e);
+  } else if (action === 'toggle-sprint-qb') {
+    const s = sprints.find(s => s.id === sid);
+    if (s && person) s.qb = (s.qb === person) ? null : person;
+    renderSprintsBoard();
+    debouncedSave();
+  } else if (action === 'remove-sprint-person') {
+    e.stopPropagation();
+    const s = sprints.find(s => s.id === sid);
+    if (s) {
+      s.people = s.people.filter(p => p !== person);
+      if (s.qb === person) s.qb = s.people[0] || null;
+    }
+    renderSprintsBoard();
+    debouncedSave();
+  } else if (action === 'toggle-qb') {
+    const s = sprints.find(s => s.id === sid);
+    const entry = s?.tasks.find(t => t.uid === taskUid);
+    if (!entry) return;
+    entry.qb = (entry.qb === person) ? null : person;
+    renderSprintsBoard();
+    debouncedSave(); // called directly here; toggle-qb is not in the outer hook wrapper's action list
+  } else if (action === 'remove-person') {
+    e.stopPropagation(); // prevent toggle-qb from also firing on the parent chip span
+    const s = sprints.find(s => s.id === sid);
+    const entry = s?.tasks.find(t => t.uid === taskUid);
+    if (entry) {
+      entry.people = entry.people.filter(p => p !== person);
+      if (entry.qb === person) entry.qb = entry.people[0] || null;
+      const task = TASKS[taskUid];
+      if (task && task.owners) task.owners = task.owners.filter(p => p !== person);
+      renderList();
+      renderSprintsBoard();
+    }
+  } else if (action === 'open-popover') {
+    e.stopPropagation();
+    closePopover();
+    const s = sprints.find(s => s.id === sid);
+    const entry = s?.tasks.find(t => t.uid === taskUid);
+    if (!s || !entry) return;
+    const avail = (s.people.length ? s.people : ALL_PEOPLE).filter(p => !entry.people.includes(p));
+    if (!avail.length) return;
+    const pop = document.createElement('div');
+    pop.className = 'people-popover';
+    pop.id = 'active-popover';
+    pop.innerHTML = `<div class="people-popover-title">Assign to this task</div><div class="people-popover-chips">${avail.map(p=>`<span class="pop-person-chip" data-popover-person="${p}">${p}</span>`).join('')}</div>`;
+    pop.style.cssText = 'position:fixed;z-index:500';
+    document.body.appendChild(pop);
+    const rect = el.getBoundingClientRect();
+    pop.style.top = (rect.bottom + 4) + 'px';
+    pop.style.left = Math.min(rect.left, window.innerWidth - 220) + 'px';
+    openPopover = { sid, taskUid, pop };
+    pop.addEventListener('click', e2 => {
+      const chip = e2.target.closest('[data-popover-person]');
+      if (!chip) return;
+      const pName = chip.dataset.popoverPerson;
+      const s2 = sprints.find(s => s.id === sid);
+      const entry2 = s2?.tasks.find(t => t.uid === taskUid);
+      if (entry2 && !entry2.people.includes(pName)) {
+        entry2.people.push(pName);
+        if (entry2.people.length === 1) entry2.qb = pName;
+        const task2 = TASKS[taskUid];
+        if (task2) { task2.owners = task2.owners || []; if (!task2.owners.includes(pName)) task2.owners.push(pName); }
+      }
+      closePopover();
+      renderList();
+      renderSprintsBoard();
+      debouncedSave();
+    });
+  } else if (action === 'open-sprint-people-popover') {
+    e.stopPropagation();
+    closePopover();
+    const s = sprints.find(s => s.id === sid);
+    if (!s) return;
+    const avail = ALL_PEOPLE.filter(p => !s.people.includes(p));
+    if (!avail.length) return;
+    const pop = document.createElement('div');
+    pop.className = 'people-popover';
+    pop.id = 'active-popover';
+    pop.innerHTML = `<div class="people-popover-title">Add to sprint team</div><div class="people-popover-chips">${avail.map(p => `<span class="pop-person-chip" data-popover-person="${escHtml(p)}">${escHtml(p)}</span>`).join('')}</div>`;
+    pop.style.cssText = 'position:fixed;z-index:500';
+    document.body.appendChild(pop);
+    const rect = el.getBoundingClientRect();
+    pop.style.top = (rect.bottom + 4) + 'px';
+    pop.style.left = Math.min(rect.left, window.innerWidth - 220) + 'px';
+    openPopover = { sid, pop };
+    pop.addEventListener('click', e2 => {
+      const chip = e2.target.closest('[data-popover-person]');
+      if (!chip) return;
+      const pName = chip.dataset.popoverPerson;
+      const s2 = sprints.find(s => s.id === sid);
+      if (s2 && !s2.people.includes(pName)) s2.people.push(pName);
+      closePopover();
+      renderSprintsBoard();
+      debouncedSave();
+    });
+  } else if (action === 'open-sprint-task-popover') {
+    e.stopPropagation();
+    closePopover();
+    const s = sprints.find(s => s.id === sid);
+    if (!s) return;
+    const alreadyIn = new Set(s.tasks.map(t => t.uid));
+    const avail = TASK_ORDER.filter(uid => {
+      const t = TASKS[uid];
+      return t && !t.summary && !t.milestone && !alreadyIn.has(uid);
+    });
+    if (!avail.length) return;
+    const pop = document.createElement('div');
+    pop.className = 'people-popover';
+    pop.id = 'active-popover';
+    pop.innerHTML = `<div class="people-popover-title">Add task to sprint</div><div class="people-popover-chips">${avail.map(uid => `<span class="pop-person-chip" data-popover-uid="${uid}">${escHtml(TASKS[uid].name)}</span>`).join('')}</div>`;
+    pop.style.cssText = 'position:fixed;z-index:500';
+    document.body.appendChild(pop);
+    const rect = el.getBoundingClientRect();
+    pop.style.top = (rect.bottom + 4) + 'px';
+    pop.style.left = Math.min(rect.left, window.innerWidth - 220) + 'px';
+    openPopover = { sid, pop };
+    pop.addEventListener('click', e2 => {
+      const chip = e2.target.closest('[data-popover-uid]');
+      if (!chip) return;
+      const pUid = chip.dataset.popoverUid;
+      const s2 = sprints.find(s => s.id === sid);
+      if (s2 && TASKS[pUid] && !s2.tasks.find(t => t.uid === pUid)) {
+        const owners = TASKS[pUid]?.owners || [];
+        s2.tasks.push({ uid: pUid, people: [...owners], qb: owners[0] || null });
+      }
+      closePopover();
+      renderSprintsBoard();
+      debouncedSave();
+    });
+  }
+}
+
+function closePopover() {
+  if (openPopover) { openPopover.pop.remove(); openPopover = null; }
+}
+document.addEventListener('click', e => {
+  if (openPopover && !e.target.closest('#active-popover')) closePopover();
+});
+
+function clearAllSprints() {
+  if (confirm('Clear all sprints?')) { sprints = []; renderSprintsBoard(); }
+}
+
+function exportSprints() {
+  if (!sprints.length) { alert('No sprints to export.'); return; }
+  const NL = String.fromCharCode(10);
+  let csv = 'Sprint,Start,End,Sprint Team,Task,Issue Key,Status,Assigned To,Task Start,Task End' + NL;
+  sprints.forEach(s => {
+    s.tasks.forEach(entry => {
+      const t = TASKS[entry.uid]; if (!t) return;
+      csv += '"' + s.name + '","' + s.start + '","' + s.end + '","' + s.people.join('; ') + '","' + t.name.replace(/"/g,'""') + '","' + (t.issueKey||'') + '","' + (t.status||'') + '","' + entry.people.join('; ') + '","' + (t.start||'') + '","' + (t.end||'') + '"' + NL;
+    });
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+  a.download = 'sprints.csv'; a.click();
+}
+
+// ══════════════════════════════════════
+
+// ══════════════════════════════════════
+// INIT
+// ══════════════════════════════════════
+
+// ══════════════════════════════════════
+// PERSISTENCE LAYER
+// ══════════════════════════════════════
+let _saveTimer = null;
+
+function debouncedSave() {
+  clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(persistState, 1200);
+}
+
+async function persistState() {
+  const statusEl = document.getElementById('save-status');
+  if (statusEl) statusEl.textContent = 'Saving…';
+  try {
+    const res = await fetch('/api/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tasks: TASKS, taskOrder: TASK_ORDER, topLevel: TOP_LEVEL, sprints, allPeople: ALL_PEOPLE })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (statusEl) { statusEl.textContent = 'Saved ✓'; setTimeout(() => { statusEl.textContent = ''; }, 2500); }
+  } catch (err) {
+    console.error('Save failed:', err);
+    if (statusEl) statusEl.textContent = 'Save failed ✗';
+  }
+}
+
+async function loadPersistedState() {
+  try {
+    const res = await fetch('/api/load');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    if (data.tasks) {
+      Object.keys(TASKS).forEach(k => delete TASKS[k]);
+      Object.assign(TASKS, data.tasks);
+      TASK_ORDER.length = 0; TASK_ORDER.push(...data.taskOrder);
+      TOP_LEVEL.length = 0;  TOP_LEVEL.push(...data.topLevel);
+      activeGroupUid = TOP_LEVEL[0] ?? null;
+    }
+    if (data.sprints) {
+      sprints = data.sprints;
+      sprints.forEach(s => {
+        if (!('qb' in s)) s.qb = null;
+        s.tasks.forEach(t => {
+          if (!t.people || t.people.length === 0) {
+            const owners = TASKS[t.uid]?.owners || [];
+            t.people = [...owners];
+          }
+          if (!('qb' in t)) t.qb = null;
+          if (!t.qb && t.people && t.people.length > 0) t.qb = t.people[0];
+        });
+      });
+    }
+    if (data.allPeople && data.allPeople.length) { ALL_PEOPLE.length = 0; ALL_PEOPLE.push(...data.allPeople); }
+    renderFilterBar();
+  } catch (err) {
+    console.warn('Could not load persisted state, using embedded defaults:', err);
+  }
+  renderList();
+}
+
+// Hook saves onto every mutation point
+const _origSaveModal       = saveModal;       window.saveModal       = function()    { _origSaveModal();         debouncedSave(); };
+const _origCommitInlineAdd = commitInlineAdd; window.commitInlineAdd = function(p,e) { _origCommitInlineAdd(p,e); debouncedSave(); };
+const _origDeleteInline    = deleteTaskInline; window.deleteTaskInline = function(u,e){ _origDeleteInline(u,e);   debouncedSave(); };
+const _origDeleteTask      = deleteTask;      window.deleteTask      = function()    { _origDeleteTask();        debouncedSave(); };
+const _origGenSprint       = generateSprint;  window.generateSprint  = function()   { _origGenSprint();         debouncedSave(); };
+const _origClearSprints    = clearAllSprints; window.clearAllSprints = function()    { _origClearSprints();      debouncedSave(); };
+const _origBoardClick      = handleBoardClick; window.handleBoardClick = function(e) {
+  _origBoardClick(e);
+  const el = e.target.closest('[data-action]');
+  if (el && ['rename-sprint','delete-sprint','remove-task','remove-person'].includes(el.dataset.action)) debouncedSave();
+};
+
+// Render defaults immediately so page isn't blank, then overwrite with persisted data
+renderList();
+loadPersistedState();
+</script>
+</body>
+</html>
